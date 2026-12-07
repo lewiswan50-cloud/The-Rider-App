@@ -189,3 +189,51 @@ h1 em { color: #84aa55; font-style: normal; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
+
+/* Guest booking flow */
+.location-button, .search-place-button { padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.location-button:hover, .search-place-button:hover { color: var(--forest); background: #f0f5eb; }
+.location-button:disabled, .search-place-button:disabled { cursor: wait; opacity: .55; }
+.main-layout:has(.flow-card), .main-layout:has(.auth-card) { display: flex; justify-content: center; align-items: flex-start; padding-top: 34px; }
+.flow-card { width: min(100%, 510px); padding: 8px 0 48px; }
+.flow-card h1 { font-size: 56px; }
+.flow-card .auth-copy { line-height: 1.6; }
+.rider-list { display: grid; gap: 12px; margin-top: 26px; }
+.rider-card { width: 100%; min-height: 88px; display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 15px; background: #fff; text-align: left; box-shadow: 0 8px 22px rgba(29,55,38,.04); transition: transform .16s ease,border-color .16s ease; }
+.rider-card:hover { transform: translateY(-2px); border-color: #9dbd7a; }
+.rider-avatar { width: 46px; height: 46px; display: grid; place-items: center; flex: 0 0 46px; border-radius: 15px; color: var(--forest); background: #e8f2da; font: 800 20px 'Manrope',sans-serif; }
+.rider-avatar.large { width: 58px; height: 58px; flex-basis: 58px; font-size: 25px; }
+.rider-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.rider-info strong { color: var(--forest); font-size: 16px; }
+.rider-info small { color: var(--muted); font-size: 12px; }
+.rider-fare { display: flex; align-items: center; gap: 10px; color: var(--forest); font-size: 14px; font-weight: 800; white-space: nowrap; }
+.rider-fare b { color: #83a660; font-size: 23px; font-weight: 500; }
+.booking-summary { display: flex; align-items: center; gap: 15px; margin: 25px 0 15px; padding: 19px; border: 1px solid #dce7d5; border-radius: 16px; background: #f0f6e9; color: #526255; font-size: 15px; line-height: 1.8; }
+.booking-summary p { margin: 0; }
+.booking-summary strong, .booking-summary b { color: var(--forest); }
+.route-summary { padding: 14px 0; color: #65746a; border-bottom: 1px solid var(--line); font-size: 14px; }
+.route-summary span, .success-details span { color: #86a967; padding: 0 6px; }
+.confirm-button { margin-top: 22px; }
+.rider-message { margin: 13px 0 0; padding: 12px 14px; border-radius: 10px; color: #754a22; background: #fff4dd; font-size: 13px; line-height: 1.5; }
+.place-suggestions { display: grid; gap: 2px; margin-top: 9px; padding: 7px; border: 1px solid var(--line); border-radius: 13px; background: #fff; box-shadow: 0 12px 28px rgba(29,55,38,.08); }
+.place-suggestions button { display: flex; flex-direction: column; gap: 3px; padding: 11px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+.place-suggestions button:hover { background: #f1f6eb; }
+.place-suggestions strong { color: var(--forest); font-size: 14px; }
+.place-suggestions button span { overflow: hidden; width: 100%; color: #7b877e; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.place-suggestions small { padding: 8px 10px 5px; color: #89958b; font-size: 10px; }
+.place-suggestions a { text-decoration: underline; }
+.success-card { padding-top: 45px; }
+.success-mark { width: 56px; height: 56px; display: grid; place-items: center; margin-bottom: 25px; border-radius: 18px; color: var(--forest); background: var(--leaf); font-size: 30px; font-weight: 800; }
+.success-copy { margin: 4px 0 21px; color: #526255; font-size: 18px; }
+.success-details { display: grid; grid-template-columns: 1fr auto; gap: 9px; align-items: center; margin-bottom: 12px; padding: 17px; border: 1px solid var(--line); border-radius: 13px; color: #536359; font-size: 13px; }
+.success-details strong { grid-column: 1 / -1; color: var(--forest); font: 800 20px 'Manrope',sans-serif; }
+@media (max-width: 760px) {
+  .main-layout:has(.flow-card), .main-layout:has(.auth-card) { min-height: calc(100vh - 72px); padding-top: 20px; }
+  .flow-card { padding-bottom: 26px; }
+  .flow-card h1 { font-size: clamp(48px, 12vw, 58px); }
+  .booking-summary { padding: 15px 12px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rider-card { transition: none; }
+}
+
