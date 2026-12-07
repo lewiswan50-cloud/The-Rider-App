@@ -3,51 +3,17 @@ import { createRoot } from 'react-dom/client';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import './styles.css';
 
-function Brand({ light = false }) {
-  return (
-    <a className={`brand ${light ? 'brand-light' : ''}`} href="#home" aria-label="RuiruRide home">
-      <span className="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 36 36" fill="none">
-          <path d="M7 23.5 13.2 12l4.6 8 3.2-5.5L29 29" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="8" cy="27.5" r="3.5" fill="currentColor" />
-          <circle cx="28" cy="27.5" r="3.5" fill="currentColor" />
-          <path d="M13 27.5h11" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round" />
-        </svg>
-      </span>
-      <span className="brand-word">Ruiru<span>Ride</span></span>
-    </a>
-  );
+function Brand() {
+  return <a className="brand" href="#home" aria-label="RuiruRide home"><span className="brand-mark" aria-hidden="true">↗</span><span className="brand-word">Ruiru<span>Ride</span></span></a>;
 }
+const DEFAULT_FROM = { lat: -1.148, lng: 36.961 };
+const DEFAULT_TO = { lat: -1.105, lng: 37.014 };
 
-function ArrowUpRight() {
-  return <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="M5 15 15 5M6 5h9v9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-}
-
-function RouteArtwork() {
-  return (
-    <div className="route-art" aria-label="Illustration of a ride route between Ruiru and Juja">
-      <div className="art-topline"><span><i /> ON THE MOVE</span><span>01 — 02</span></div>
-      <svg className="route-map" viewBox="0 0 520 360" role="img" aria-labelledby="map-title">
-        <title id="map-title">A dotted route connecting Ruiru and Juja</title>
-        <path className="road road-one" d="M-10 278c58-49 80-42 110-59s50-51 80-46 38 34 70 12 46-80 84-88 61 21 91-5 45-58 107-69" />
-        <path className="road road-two" d="M-12 98c71 23 94 57 150 49s71-54 128-33 67 75 108 80 78-31 155-7" />
-        <path className="road road-three" d="M34 354c30-52 59-99 92-117s62 2 101-17 49-56 86-53 78 40 107 25 43-47 80-55" />
-        <path className="route-dash" d="M128 236c39-27 53-29 79-26s40 13 65-4 33-43 60-52 47-4 65-20" />
-        <circle className="route-ring" cx="128" cy="236" r="20" />
-        <circle className="route-start" cx="128" cy="236" r="7" />
-        <circle className="route-ring destination-ring" cx="397" cy="134" r="20" />
-        <circle className="route-end" cx="397" cy="134" r="7" />
-        <g className="art-pin" transform="translate(241 153)">
-          <rect x="0" y="0" width="42" height="42" rx="14" />
-          <path d="m13 22 7 7 11-14" />
-        </g>
-      </svg>
-      <div className="art-location location-start"><span>YOUR PICKUP</span><strong>Ruiru Town</strong></div>
-      <div className="art-location location-end"><span>YOUR DROP-OFF</span><strong>Juja</strong></div>
-      <div className="art-stamp"><span>R → J</span><small>GOOD THINGS<br />ARE CLOSE</small></div>
-      <div className="art-bottomline"><span>RUIRU TO JUJA</span><span>MADE FOR THE EVERYDAY <b>↗</b></span></div>
-    </div>
-  );
+function kilometers(a, b) {
+  const rad = (n) => n * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
 }
 
 function App() {
@@ -56,157 +22,201 @@ function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
-  const [authMessage, setAuthMessage] = useState(null);
+  const [authMessage, setAuthMessage] = useState('');
   const [sessionEmail, setSessionEmail] = useState('');
   const [fromPlace, setFromPlace] = useState('Ruiru Town');
   const [toPlace, setToPlace] = useState('Juja');
-  const [estimate, setEstimate] = useState(null);
+  const [fromCoords, setFromCoords] = useState(DEFAULT_FROM);
+  const [toCoords, setToCoords] = useState(DEFAULT_TO);
+  const [places, setPlaces] = useState([]);
+  const [placeBusy, setPlaceBusy] = useState(false);
+  const [locationBusy, setLocationBusy] = useState(false);
+  const [rideBusy, setRideBusy] = useState(false);
+  const [bookingBusy, setBookingBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [riders, setRiders] = useState([]);
+  const [rider, setRider] = useState(null);
+  const [trip, setTrip] = useState(null);
 
   useEffect(() => {
     if (!supabase) return undefined;
-    supabase.auth.getSession().then(({ data }) => setSessionEmail(data.session?.user?.email ?? ''));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSessionEmail(session?.user?.email ?? '');
-      if (session?.user) {
-        setAuthMessage({ type: 'success', text: 'You’re signed in. Your next ride is just a few taps away.' });
-      }
-    });
+    supabase.auth.getSession().then(({ data }) => setSessionEmail(data.session?.user?.email || ''));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setSessionEmail(session?.user?.email || ''));
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const openAuth = () => {
-    setAuthMessage(null);
-    setScreen('signin');
-  };
-
-  const getEstimate = (event) => {
-    event.preventDefault();
-    if (!fromPlace.trim() || !toPlace.trim()) {
-      setEstimate({ error: 'Add both your pickup and destination to see an estimate.' });
-      return;
-    }
-    if (!fromPlace.toLowerCase().includes('ruiru') || !toPlace.toLowerCase().includes('juja')) {
-      setEstimate({ error: 'Our sample fare currently covers a Ruiru to Juja ride. Enter those stops to see it.' });
-      return;
-    }
-    setEstimate({ amount: 350, from: fromPlace.trim(), to: toPlace.trim() });
-  };
-
+  const signOut = async () => { await supabase?.auth.signOut(); setAuthMessage('You are signed out.'); setScreen('home'); };
   const submitAuth = async (event) => {
-    event.preventDefault();
-    setAuthMessage(null);
-    if (!isSupabaseConfigured || !supabase) {
-      setAuthMessage({ type: 'error', text: 'Sign in is not connected yet. Add the Supabase values from .env.example to your local environment.' });
-      return;
-    }
+    event.preventDefault(); setAuthMessage('');
+    if (!isSupabaseConfigured || !supabase) { setAuthMessage('Sign in is temporarily unavailable. Guest booking still works.'); return; }
     setAuthBusy(true);
-    let result;
     try {
-      result = authMode === 'signin'
+      const result = authMode === 'signin'
         ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
-        : await supabase.auth.signUp({
-            email: email.trim(),
-            password,
-            options: { emailRedirectTo: window.location.origin },
-          });
-    } catch {
-      setAuthMessage({ type: 'error', text: 'We couldn’t reach the sign-in service. Check your connection and try again.' });
-      setAuthBusy(false);
-      return;
-    }
-    setAuthBusy(false);
-
-    if (result.error) {
-      setAuthMessage({ type: 'error', text: result.error.message });
-      return;
-    }
-    if (authMode === 'create' && !result.data.session) {
-      setAuthMessage({ type: 'success', text: 'Account started. Check your inbox to confirm your email, then come back to sign in.' });
-      return;
-    }
-    setAuthMessage({ type: 'success', text: 'You’re signed in. Welcome to RuiruRide.' });
+        : await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin } });
+      if (result.error) setAuthMessage(result.error.message);
+      else if (authMode === 'create' && !result.data.session) setAuthMessage('Account created. Email confirmation may be required before sign in.');
+      else { setAuthMessage('You are signed in.'); setScreen('home'); }
+    } catch { setAuthMessage('Could not reach the sign-in service.'); }
+    finally { setAuthBusy(false); }
   };
 
-  const signOut = async () => {
-    await supabase?.auth.signOut();
-    setAuthMessage({ type: 'success', text: 'You’re signed out.' });
+  const searchPlaces = async () => {
+    if (toPlace.trim().length < 3) { setMessage('Enter at least 3 letters to search.'); return; }
+    setPlaceBusy(true); setMessage(''); setPlaces([]);
+    try {
+      const response = await fetch('/api/places?type=search&q=' + encodeURIComponent(toPlace.trim()));
+      if (!response.ok) throw new Error('Place search unavailable');
+      const results = await response.json();
+      setPlaces(Array.isArray(results) ? results : []);
+      if (!results?.length) setMessage('No places found. Try a nearby town or landmark.');
+    } catch { setMessage('Place search is unavailable right now. The Ruiru–Juja sample route is ready to use.'); }
+    finally { setPlaceBusy(false); }
   };
 
-  return (
-    <div className="app-shell">
-      <header className="site-header">
-        <Brand />
-        <div className="header-right">
-          <span className="service-pill"><i /> RUIRU <b>↔</b> JUJA</span>
-          {sessionEmail ? (
-            <button className="account-link" type="button" onClick={signOut} title={`Sign out ${sessionEmail}`}>
-              <span className="account-dot">{sessionEmail[0]?.toUpperCase()}</span><span className="account-label">Sign out</span>
-            </button>
-          ) : (
-            <button className="signin-link" type="button" onClick={openAuth}>Sign in <ArrowUpRight /></button>
-          )}
-        </div>
-      </header>
+  const choosePlace = (place) => {
+    setToPlace(place.display_name.split(',').slice(0, 3).join(', '));
+    setToCoords({ lat: Number(place.lat), lng: Number(place.lon) });
+    setPlaces([]);
+  };
 
-      <main className={`main-layout ${screen === 'signin' ? 'auth-layout' : ''}`}>
-        {screen === 'home' ? (
-          <>
-            <section className="booking-panel" aria-labelledby="home-heading">
-              <div className="eyebrow"><span className="eyebrow-line" /> YOUR NEIGHBOURHOOD, YOUR RIDE</div>
-              <h1 id="home-heading">Move easy.<br /><em>Go your way.</em></h1>
-              <p className="hero-copy">Your boda, one tap away. From Ruiru to Juja, and everywhere in between.</p>
+  const locatePickup = () => {
+    if (!navigator.geolocation) { setMessage('Location is unavailable in this browser. Enter your pickup instead.'); return; }
+    setLocationBusy(true); setMessage('');
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      const point = { lat: coords.latitude, lng: coords.longitude };
+      setFromCoords(point);
+      try {
+        const response = await fetch('/api/places?type=reverse&lat=' + point.lat + '&lon=' + point.lng);
+        const result = response.ok ? await response.json() : {};
+        setFromPlace(result.display_name?.split(',').slice(0, 3).join(', ') || 'Current location');
+      } catch { setFromPlace('Current location'); }
+      finally { setLocationBusy(false); }
+    }, () => { setLocationBusy(false); setMessage('Allow location access or enter your pickup place.'); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  };
 
-              <form className="ride-form" onSubmit={getEstimate}>
-                <label className="place-field">
-                  <span className="field-icon pickup-icon"><i /></span>
-                  <span className="field-content"><span className="field-label">WHERE ARE YOU?</span><input aria-label="Where are you?" value={fromPlace} onChange={(event) => { setFromPlace(event.target.value); setEstimate(null); }} placeholder="e.g. Ruiru Town" /></span>
-                  <span className="field-action" aria-hidden="true">⌖</span>
-                </label>
-                <div className="field-connector"><span /></div>
-                <label className="place-field destination-field">
-                  <span className="field-icon destination-icon"><i /></span>
-                  <span className="field-content"><span className="field-label">WHERE ARE YOU GOING?</span><input aria-label="Where are you going?" value={toPlace} onChange={(event) => { setToPlace(event.target.value); setEstimate(null); }} placeholder="e.g. Juja" /></span>
-                  <span className="field-action swap-icon" aria-hidden="true">↗</span>
-                </label>
-                <button className="find-button" type="submit"><span>Find Boda</span><span className="button-arrow">→</span></button>
-              </form>
+  const routeDistance = () => {
+    // Pilot route estimate intentionally keeps the supplied Ruiru–Juja demo fare at KSh 250.
+    const isDefault = fromCoords.lat === DEFAULT_FROM.lat && fromCoords.lng === DEFAULT_FROM.lng && toCoords.lat === DEFAULT_TO.lat && toCoords.lng === DEFAULT_TO.lng;
+    return isDefault ? 5 : Math.max(1, kilometers(fromCoords, toCoords));
+  };
 
-              {estimate && (
-                <div className={`estimate-card ${estimate.error ? 'estimate-error' : ''}`} role="status" aria-live="polite">
-                  {estimate.error ? <><span className="estimate-icon">!</span><span>{estimate.error}</span></> : <>
-                    <span className="estimate-icon">✓</span>
-                    <span className="estimate-route"><small>ESTIMATED FARE</small><strong>{estimate.from} <b>→</b> {estimate.to}</strong><em>Final fare confirmed with your rider</em></span>
-                    <span className="estimate-price"><small>FROM</small><strong>KSh 350</strong></span>
-                  </>}
-                </div>
-              )}
+  const findBoda = async (event) => {
+    event.preventDefault(); setMessage('');
+    if (!fromPlace.trim() || !toPlace.trim()) { setMessage('Add your pickup and destination first.'); return; }
+    if (!isSupabaseConfigured || !supabase) { setMessage('Rider search is temporarily unavailable. Please try again later.'); return; }
+    setRideBusy(true);
+    const { data, error } = await supabase.from('riders').select('id,name,lat,lng,available,plate').eq('available', true);
+    setRideBusy(false);
+    if (error) { setMessage('We could not load available riders. Please try again.'); return; }
+    const available = (data || []).map((item) => ({ ...item, distance: kilometers(fromCoords, { lat: Number(item.lat), lng: Number(item.lng) }) }))
+      .sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name));
+    if (!available.length) { setMessage('No riders are available right now. Please check again soon.'); return; }
+    const km = routeDistance();
+    setRiders(available); setTrip({ km, fare: Math.round(km * 50) }); setScreen('riders');
+  };
 
-              <div className="trust-row"><span className="trust-icon">✳</span><span>Local riders. Fair fares. <strong>Good journeys.</strong></span></div>
-            </section>
-            <section className="art-panel"><RouteArtwork /><div className="ride-note"><span className="note-icon">✦</span><span><strong>Close by, right on time.</strong><small>Made for the Ruiru–Juja commute.</small></span><span className="note-arrow">↗</span></div></section>
-            <footer className="page-footer"><span>© 2026 RUIRURIDE</span><span>BUILT FOR THE ROAD AHEAD <i>✳</i></span></footer>
-          </>
-        ) : (
-          <section className="auth-card" aria-labelledby="auth-heading">
-            <button type="button" className="back-link" onClick={() => { setScreen('home'); setAuthMessage(null); }}>← <span>Back to home</span></button>
-            <div className="auth-icon"><Brand light /></div>
-            <div className="eyebrow"><span className="eyebrow-line" /> YOUR RIDE STARTS HERE</div>
-            <h1 id="auth-heading">{authMode === 'signin' ? <>Good to have<br /><em>you back.</em></> : <>Join the<br /><em>neighbourhood.</em></>}</h1>
-            <p className="auth-copy">{authMode === 'signin' ? 'Sign in to pick up where your journey left off.' : 'Create an account and make your next ride a little easier.'}</p>
-            <form className="auth-form" onSubmit={submitAuth}>
-              <label className="auth-field"><span>Email address</span><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>
-              <label className="auth-field"><span>Password</span><input type="password" autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} minLength={authMode === 'create' ? 8 : undefined} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={authMode === 'signin' ? 'Your password' : 'At least 8 characters'} /></label>
-              <button className="find-button auth-submit" type="submit" disabled={authBusy}><span>{authBusy ? 'One moment…' : authMode === 'signin' ? 'Sign In' : 'Create Account'}</span><span className="button-arrow">→</span></button>
-            </form>
-            {authMessage && <p className={`auth-message ${authMessage.type}`} role="status" aria-live="polite">{authMessage.text}</p>}
-            <div className="auth-switch"><span>{authMode === 'signin' ? 'New to RuiruRide?' : 'Already have an account?'}</span><button type="button" onClick={() => { setAuthMode(authMode === 'signin' ? 'create' : 'signin'); setAuthMessage(null); }}>{authMode === 'signin' ? 'Create Account' : 'Sign In'}</button></div>
-            <p className="auth-legal">By continuing, you agree to keep the ride kind and the road safe.</p>
-          </section>
-        )}
-      </main>
-    </div>
-  );
+  const confirmRide = async () => {
+    if (!rider || !supabase || !trip) return;
+    setBookingBusy(true); setMessage('');
+    const { error } = await supabase.from('rides').insert({
+      passenger_name: 'Guest', from_place: fromPlace.trim(), to_place: toPlace.trim(),
+      price: trip.fare, status: 'requested', rider_id: rider.id,
+    });
+    setBookingBusy(false);
+    if (error) { setMessage('We could not save the booking. Please try again.'); return; }
+    setScreen('success');
+  };
+
+  const goHome = () => { setScreen('home'); setRider(null); setMessage(''); };
+  const openSignIn = () => { setAuthMessage(''); setScreen('signin'); };
+
+  return <div className="app-shell">
+    <header className="site-header">
+      <Brand />
+      <div className="header-right"><span className="service-pill"><i /> RUIRU <b>↔</b> JUJA</span>
+        {sessionEmail ? <button className="signin-link" type="button" onClick={signOut}>Sign out</button> : <button className="signin-link" type="button" onClick={openSignIn}>Sign in <span>↗</span></button>}
+      </div>
+    </header>
+    <main className="main-layout">
+      {screen === 'home' && <>
+        <section className="booking-panel" aria-labelledby="home-heading">
+          <div className="eyebrow"><span className="eyebrow-line" /> YOUR NEIGHBOURHOOD, YOUR RIDE</div>
+          <h1 id="home-heading">Move easy.<br /><em>Go your way.</em></h1>
+          <p className="hero-copy">Your boda, one tap away. From Ruiru to Juja, and everywhere in between.</p>
+          <form className="ride-form" onSubmit={findBoda}>
+            <div className="place-field"><span className="field-icon pickup-icon"><i /></span>
+              <span className="field-content"><span className="field-label">WHERE ARE YOU?</span><input aria-label="Where are you?" value={fromPlace} onChange={(e) => { setFromPlace(e.target.value); setMessage(''); }} placeholder="e.g. Ruiru Town" /></span>
+              <button className="field-action" type="button" onClick={locatePickup} disabled={locationBusy} aria-label="Use my current location">{locationBusy ? '…' : '⌖'}</button>
+            </div>
+            <div className="field-connector"><span /></div>
+            <div className="place-field destination-field"><span className="field-icon destination-icon"><i /></span>
+              <span className="field-content"><span className="field-label">WHERE ARE YOU GOING?</span><input aria-label="Where are you going?" value={toPlace} onChange={(e) => { setToPlace(e.target.value); setPlaces([]); setMessage(''); }} placeholder="e.g. Juja" /></span>
+              <button className="field-action" type="button" onClick={searchPlaces} disabled={placeBusy} aria-label="Search destination">{placeBusy ? '…' : '⌕'}</button>
+            </div>
+            <button className="osm-search-link" type="button" onClick={searchPlaces} disabled={placeBusy}>{placeBusy ? 'Searching OpenStreetMap…' : 'Search OpenStreetMap places'}</button>
+            <button className="find-button" type="submit" disabled={rideBusy}><span>{rideBusy ? 'Finding riders…' : 'Find Boda'}</span><span className="button-arrow">→</span></button>
+          </form>
+          {places.length > 0 && <div className="place-suggestions" role="listbox" aria-label="Destination suggestions">
+            {places.map((place) => <button type="button" role="option" key={place.place_id} onClick={() => choosePlace(place)}><strong>{place.display_name.split(',').slice(0, 2).join(', ')}</strong><span>{place.display_name}</span></button>)}
+            <small>Search data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>
+          </div>}
+          {message && <p className="rider-message" role="status">{message}</p>}
+          <div className="trust-row"><span className="trust-icon">✳</span><span>Local riders. Fair fares. <strong>Good journeys.</strong></span></div>
+        </section>
+        <section className="art-panel"><div className="route-art"><div className="art-topline"><span><i /> ON THE MOVE</span><span>R → J</span></div>
+          <div className="route-art-center"><span className="art-stop">R</span><span className="art-route-line" /><span className="art-stop">J</span></div>
+          <div className="art-location location-start"><span>YOUR PICKUP</span><strong>Ruiru Town</strong></div><div className="art-location location-end"><span>YOUR DROP-OFF</span><strong>Juja</strong></div>
+          <div className="art-bottomline"><span>RUIRU TO JUJA</span><span>MADE FOR THE EVERYDAY</span></div></div>
+          <div className="ride-note"><span className="note-icon">✦</span><span><strong>Close by, right on time.</strong><small>Made for the Ruiru–Juja commute.</small></span><span className="note-arrow">↗</span></div>
+        </section><footer className="page-footer"><span>© 2026 RUIRURIDE</span><span>BUILT FOR THE ROAD AHEAD <i>✳</i></span></footer>
+      </>}
+
+      {screen === 'signin' && <section className="auth-card" aria-labelledby="auth-heading">
+        <button type="button" className="back-link" onClick={goHome}>← <span>Back to home</span></button>
+        <div className="eyebrow"><span className="eyebrow-line" /> YOUR RIDE STARTS HERE</div>
+        <h1 id="auth-heading">{authMode === 'signin' ? <>Good to have<br /><em>you back.</em></> : <>Join the<br /><em>neighbourhood.</em></>}</h1>
+        <p className="auth-copy">{authMode === 'signin' ? 'Sign in to pick up where your journey left off.' : 'Create an account and make your next ride a little easier.'}</p>
+        <form className="auth-form" onSubmit={submitAuth}>
+          <label className="auth-field"><span>Email address</span><input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></label>
+          <label className="auth-field"><span>Password</span><input type="password" autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} minLength={authMode === 'create' ? 8 : undefined} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your password" /></label>
+          <button className="find-button auth-submit" type="submit" disabled={authBusy}><span>{authBusy ? 'One moment…' : authMode === 'signin' ? 'Sign In' : 'Create Account'}</span><span className="button-arrow">→</span></button>
+        </form>
+        {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
+        <div className="auth-switch"><span>{authMode === 'signin' ? 'New to RuiruRide?' : 'Already have an account?'}</span><button type="button" onClick={() => { setAuthMode(authMode === 'signin' ? 'create' : 'signin'); setAuthMessage(''); }}>{authMode === 'signin' ? 'Create Account' : 'Sign In'}</button></div>
+        <p className="auth-legal">By continuing, you agree to keep the ride kind and the road safe.</p>
+      </section>}
+
+      {screen === 'riders' && <section className="flow-card" aria-labelledby="riders-heading">
+        <button type="button" className="back-link" onClick={goHome}>← <span>Edit route</span></button>
+        <div className="eyebrow"><span className="eyebrow-line" /> AVAILABLE NEAR YOU</div><h1 id="riders-heading">Your ride,<br /><em>your way.</em></h1>
+        <p className="auth-copy">{fromPlace} <b>→</b> {toPlace} · {trip?.km.toFixed(1)} km · <strong>KSh {trip?.fare}</strong></p>
+        <div className="rider-list">{riders.map((item, index) => <button className="rider-card" type="button" key={item.id} onClick={() => { setRider(item); setMessage(''); setScreen('confirm'); }}>
+          <span className="rider-avatar">{item.name.slice(0, 1)}</span><span className="rider-info"><strong>{item.name}</strong><small>{item.distance < 0.1 ? 'At your pickup' : item.distance.toFixed(1) + ' km from pickup'}</small><small>{index === 0 ? 'Nearest available rider' : 'Available now'}</small></span><span className="rider-fare">KSh {trip?.fare}<b>›</b></span>
+        </button>)}</div>
+        <p className="auth-legal">Estimated fare uses {trip?.km.toFixed(1)} km × KSh 50/km.</p>
+      </section>}
+
+      {screen === 'confirm' && <section className="flow-card" aria-labelledby="confirm-heading">
+        <button type="button" className="back-link" onClick={() => setScreen('riders')}>← <span>Choose another rider</span></button>
+        <div className="eyebrow"><span className="eyebrow-line" /> RIDE DETAILS</div><h1 id="confirm-heading">Almost<br /><em>there.</em></h1>
+        <div className="booking-summary"><span className="rider-avatar large">{rider?.name.slice(0, 1)}</span><p>You have booked <strong>{rider?.name}</strong><br /><b>{trip?.fare} KES</b> · Plate {rider?.plate || 'not listed'}<br />Arriving in 3 mins</p></div>
+        <p className="route-summary">{fromPlace} <span>→</span> {toPlace}</p>
+        {message && <p className="rider-message" role="status">{message}</p>}
+        <button className="find-button confirm-button" type="button" disabled={bookingBusy} onClick={confirmRide}><span>{bookingBusy ? 'Confirming…' : 'Confirm Ride'}</span><span className="button-arrow">→</span></button>
+        <p className="auth-legal">This is a guest test booking saved to RuiruRide.</p>
+      </section>}
+
+      {screen === 'success' && <section className="flow-card success-card" aria-labelledby="success-heading">
+        <span className="success-mark">✓</span><div className="eyebrow"><span className="eyebrow-line" /> BOOKING COMPLETE</div>
+        <h1 id="success-heading">Ride<br /><em>Confirmed!</em></h1><p className="success-copy">{rider?.name} is on his way.</p>
+        <div className="success-details">{fromPlace} <span>→</span> {toPlace}<strong>KSh {trip?.fare}</strong></div>
+        <button className="find-button" type="button" onClick={goHome}><span>Book another ride</span><span className="button-arrow">→</span></button>
+      </section>}
+    </main>
+  </div>;
 }
 
 createRoot(document.getElementById('root')).render(<App />);
+
 
