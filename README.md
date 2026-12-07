@@ -11,11 +11,13 @@ A mobile-first boda booking experience for the Ruiru to Juja route.
 
 ## Supabase
 
-The sign-in and account creation screens use Supabase Auth email and password flows. Email confirmation is enabled on the hosted project. The browser only uses the project's publishable key; never add a service role key to the frontend.
+The sign-in and account creation screens use Supabase Auth email and password flows. Guest ride booking does not require a session. The browser only uses the project's publishable key; never add a service role key to the frontend.
 
 Add the deployed Vercel URL to Supabase Auth's allowed redirect URLs so email confirmations return to the app.
 
-The fare preview is a sample estimate for the Ruiru–Juja route. Confirm the fare with the rider before travelling. The schema migration is in `supabase/migrations`; `supabase/seed.sql` adds the two demo riders without duplicating matching records.
+Apply both migrations in `supabase/migrations` before using guest booking. The guest flow can read available rider cards (without phone numbers) and insert requested bookings only. The default pilot route shows 5 km × KSh 50/km = KSh 250. Custom place distance is a straight-line estimate. The schema migration and `supabase/seed.sql` provide Kamau and Otis as demo riders.
+
+Destination place suggestions are requested only after the user taps Search, not on each keystroke. They use the public Nominatim service through a small, cached Vercel endpoint. This app intentionally uses that service for the Ruiru–Juja ride flow; its operator should keep request volume moderate and comply with the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/). OpenStreetMap attribution is shown with search results.
 
 ## Deploy
 
