@@ -147,7 +147,7 @@ function App() {
           <form className="ride-form" onSubmit={findBoda}>
             <div className="place-field"><span className="field-icon pickup-icon"><i /></span>
               <span className="field-content"><span className="field-label">WHERE ARE YOU?</span><input aria-label="Where are you?" value={fromPlace} onChange={(e) => { setFromPlace(e.target.value); setMessage(''); }} placeholder="e.g. Ruiru Town" /></span>
-              <button className="field-action" type="button" onClick={locatePickup} disabled={locationBusy} aria-label="Use my current location">{locationBusy ? '…' : '⌖'}</button>
+              <button className="field-action location-button" type="button" onClick={locatePickup} disabled={locationBusy} aria-label="Use my current location">{locationBusy ? '…' : '⌖ GPS'}</button>
             </div>
             <div className="field-connector"><span /></div>
             <div className="place-field destination-field"><span className="field-icon destination-icon"><i /></span>
@@ -157,6 +157,7 @@ function App() {
             <button className="osm-search-link" type="button" onClick={searchPlaces} disabled={placeBusy}>{placeBusy ? 'Searching OpenStreetMap…' : 'Search OpenStreetMap places'}</button>
             <button className="find-button" type="submit" disabled={rideBusy}><span>{rideBusy ? 'Finding riders…' : 'Find Boda'}</span><span className="button-arrow">→</span></button>
           </form>
+          <p className="osm-attribution">Place suggestions by <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>.</p>
           {places.length > 0 && <div className="place-suggestions" role="listbox" aria-label="Destination suggestions">
             {places.map((place) => <button type="button" role="option" key={place.place_id} onClick={() => choosePlace(place)}><strong>{place.display_name.split(',').slice(0, 2).join(', ')}</strong><span>{place.display_name}</span></button>)}
             <small>Search data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>
