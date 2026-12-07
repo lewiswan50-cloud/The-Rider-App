@@ -194,6 +194,11 @@ h1 em { color: #84aa55; font-style: normal; }
 .location-button, .search-place-button { padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .location-button:hover, .search-place-button:hover { color: var(--forest); background: #f0f5eb; }
 .location-button:disabled, .search-place-button:disabled { cursor: wait; opacity: .55; }
+.location-button { width: auto; min-width: 46px; padding: 0 5px; font-size: 16px; white-space: nowrap; }
+.osm-search-link { display: block; margin: 8px 0 0 auto; padding: 4px 0; border: 0; color: #527445; background: transparent; font-size: 12px; font-weight: 700; }
+.osm-attribution { margin: 9px 0 0; color: #89958b; font-size: 10px; }
+.osm-attribution a { text-decoration: underline; }
+.find-button:disabled { cursor: wait; opacity: .7; transform: none; }
 .main-layout:has(.flow-card), .main-layout:has(.auth-card) { display: flex; justify-content: center; align-items: flex-start; padding-top: 34px; }
 .flow-card { width: min(100%, 510px); padding: 8px 0 48px; }
 .flow-card h1 { font-size: 56px; }
